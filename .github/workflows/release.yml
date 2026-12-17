@@ -82,11 +82,18 @@ jobs:
           - name: backend
             context: ./backend
             dockerfile: ./backend/Dockerfile
+            prebuild: ""
           - name: frontend
             context: ./frontend
             dockerfile: ./frontend/Dockerfile
+            prebuild: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Prepare build artifacts
+        if: matrix.prebuild != ''
+        env:
+          PREBUILD: ${{ matrix.prebuild }}
+        run: sh -c "$PREBUILD"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Log in to GitHub Container Registry
         if: github.event_name != 'pull_request'
