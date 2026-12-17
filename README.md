@@ -19,8 +19,8 @@ Current Phase  : Phase 10 (LDAP Integration)
 
 ### Recent additions
 
-- **CI/CD** — GitHub Actions tests the API and UI, then builds and pushes `nexusops-backend` and `nexusops-frontend` to GHCR (`latest` on `Development`, plus branch/`sha-*` tags; semver on `v*` tags). Optional Docker Hub when repository secrets are set.
-- **New-server deploy** — One compose file (`docker-compose.yml`) plus `.env.example` and `./nexusops` are mirrored to `main`. `./nexusops install` installs Docker Engine for Debian/Proxmox or RHEL and starts the stack.
+- **CI/CD** — `.github/workflows/release.yml` tests the API and UI, builds `nexusops-backend` and `nexusops-frontend` to GHCR (`sha-*` and `edge` on `Development`, semver on `v*` tags), then writes `main` from `deploy/` with every image pinned by digest.
+- **New-server deploy** — `main` holds only the release: `compose.yml`, `.env.example`, `README.md`, `LICENSE` and `./nexusops`. `./nexusops install` installs Docker Engine for Debian/Proxmox or RHEL, creates `.env` with generated secrets and starts the stack.
 - **LDAP in the product UI** — directory browse, bind test, user sync, and server registry live under **LDAP**. The old phpLDAPadmin sidecar (`nexusops-ldapadmin` on port 8082) is removed. Bundled **OpenLDAP** remains.
 - **Public PyPI builds** — the backend image installs Python packages from `https://pypi.org/simple` unless you override `PIP_INDEX_URL`.
 - **Frontend image** — SPA is built in CI (`node:20-bookworm-slim`) and **served by nginx**. The image does not run `vite` at container start (Vite/esbuild `ENOTCONN` on Proxmox LXC).
@@ -528,3 +528,22 @@ The backend image installs Python dependencies from public PyPI by default (`PIP
 - JWT tokens expire after 60 minutes by default (`SESSION_TIMEOUT_MINUTES`).
 - On a new server, Postgres, Redis, and LDAP listen on loopback only unless you change `*_BIND`. Do not expose those ports publicly.
 
+
+## Releases
+
+`Development` holds the code; `main` holds only the release, written by
+`.github/workflows/release.yml` on every push to `Development` (and on `vX.Y.Z` tags):
+
+* `deploy/compose.yml` uses `@@IMAGE:backend@@` and `@@IMAGE:frontend@@`; the release job
+  replaces them with the images just built, pinned by digest (`:latest` is no longer published);
+* third-party images (postgres, redis, openldap) are pinned by digest and kept current by Dependabot;
+* the release has required secrets (no shared defaults), loopback-only ports by default, and no
+  Docker socket (see `deploy/README.md` for the opt-in override);
+* `deploy/render-release.py` renders and checks the files; the job summary prints the NexusOS
+  handoff block from `deploy/nexusos.yml`.
+
+Edit the release files in `deploy/` (the helper is `deploy/nexusops`, a link to `./nexusops`),
+never on `main`. `docker-compose.yml` at the root stays the development file (`--build`).
+
+One-time setup: allow the workflow to push to `main` if `main` is protected. The
+`nexusops-backend` and `nexusops-frontend` packages must stay public.

@@ -1,0 +1,18 @@
+# NexusOS handoff: the release job prints this with version and main_commit filled in.
+repository: https://github.com/thrinadsanjay/NexusOps
+compose: compose.yml
+services: [postgres, redis, backend, worker, dhcp, frontend, openldap]
+ports:
+  - {name: web, port: 5173, variable: FRONTEND_PORT, default: 5173}
+  - {name: api, port: 8000, variable: BACKEND_PORT, default: 8000}
+  - {name: smtp, port: 2525, variable: SMTP_PORT, default: 25}
+health_url: http://127.0.0.1:8000/health
+volumes: [postgres_data, redis_data, ldap_data, ldap_config, dhcp_data]
+variables:
+  - {key: POSTGRES_PASSWORD, secret: true, required: true, length: null, generate: password, default: null, description: PostgreSQL password}
+  - {key: JWT_SECRET_KEY, secret: true, required: true, length: null, generate: hex32, default: null, description: Token signing key}
+  - {key: DEFAULT_ADMIN_PASSWORD, secret: true, required: true, length: null, generate: password, default: null, description: First administrator's password}
+  - {key: LDAP_ADMIN_PASSWORD, secret: true, required: true, length: null, generate: password, default: null, description: Bundled OpenLDAP admin password}
+  - {key: LDAP_READONLY_USER_PASSWORD, secret: true, required: true, length: null, generate: password, default: null, description: Bundled OpenLDAP read-only user password}
+  - {key: PUBLIC_HOST, secret: false, required: false, length: null, generate: none, default: localhost, description: Host name browsers use}
+host_requirements: [the dhcp service uses the host network (UDP 67) once enabled in the UI]
