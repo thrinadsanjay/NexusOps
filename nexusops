@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NexusOps host helper. Uses docker-compose.yml only.
+# NexusOps host helper. Uses compose.yml (release, main) or docker-compose.yml (Development).
 #   ./nexusops install   # OS-aware Docker + host libs, then pull/start
 #   ./nexusops start|stop|restart|uninstall|status|logs
 set -euo pipefail
@@ -7,12 +7,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
-if [[ ! -f "$ROOT/docker-compose.yml" ]]; then
-  echo "docker-compose.yml not found in $ROOT" >&2
+if [[ -f "$ROOT/compose.yml" ]]; then
+  COMPOSE_FILE_PATH="$ROOT/compose.yml"
+elif [[ -f "$ROOT/docker-compose.yml" ]]; then
+  COMPOSE_FILE_PATH="$ROOT/docker-compose.yml"
+else
+  echo "compose.yml not found in $ROOT" >&2
   exit 1
 fi
 
-COMPOSE=(docker compose -f "$ROOT/docker-compose.yml")
+COMPOSE=(docker compose -f "$COMPOSE_FILE_PATH")
 
 usage() {
   cat <<'EOF'
@@ -197,8 +201,19 @@ ensure_env() {
     echo "No .env.example found." >&2
     exit 1
   fi
-  cp "$ROOT/.env.example" "$ROOT/.env"
-  echo "Created .env from .env.example. Edit PUBLIC_HOST, URLs, and secrets before production use."
+  install -m 600 /dev/null "$ROOT/.env"
+  cat "$ROOT/.env.example" > "$ROOT/.env"
+  # Fill each empty secret with a random value (never the same on two servers).
+  local key value
+  for key in POSTGRES_PASSWORD JWT_SECRET_KEY DEFAULT_ADMIN_PASSWORD LDAP_ADMIN_PASSWORD LDAP_READONLY_USER_PASSWORD; do
+    if grep -q "^${key}=$" "$ROOT/.env"; then
+      value="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+      sed -i "s|^${key}=$|${key}=${value}|" "$ROOT/.env"
+    fi
+  done
+  chmod 600 "$ROOT/.env"
+  echo "Created .env from .env.example with generated secrets (admin password: DEFAULT_ADMIN_PASSWORD in .env)."
+  echo "Edit PUBLIC_HOST, the *_BIND addresses and URLs to serve other computers."
 }
 
 compose() {
